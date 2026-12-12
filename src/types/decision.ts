@@ -48,6 +48,20 @@ export interface DimensionScore {
   isManualLocked: boolean;
 }
 
+export interface NormalizedWeight {
+  dimensionId: string;
+  ratio: number;
+  /** 仅供展示，评分使用未取整的 ratio */
+  percentage: number;
+}
+
+export interface CandidateRanking {
+  candidate: CandidateOption;
+  score: number;
+  rank: number;
+  gapToFirst: number;
+}
+
 /** 参与对比的候选项实体 */
 export interface CandidateOption {
   id: string;
