@@ -1,7 +1,12 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiConfig, CandidateOption, Dimension } from '../types/decision';
-import { clearApiConfig, loadApiConfig, saveApiConfig } from './apiConfigStorage';
+import {
+  API_PROVIDER_PRESETS,
+  clearApiConfig,
+  loadApiConfig,
+  saveApiConfig,
+} from './apiConfigStorage';
 import { extractCandidateFromText, recalibrateCandidates, testApiConnection } from './llmClient';
 
 vi.mock('@capacitor/core', () => ({
@@ -148,4 +153,7 @@ it('仅使用 opta_api_config 读写清除配置，损坏数据回退为空', ()
   expect(store.size).toBe(0);
   store.set('opta_api_config', '{');
   expect(loadApiConfig()).toBeNull();
+  expect(API_PROVIDER_PRESETS.find((item) => item.name === 'DeepSeek')?.modelPlaceholder).toBe(
+    'deepseek-chat',
+  );
 });

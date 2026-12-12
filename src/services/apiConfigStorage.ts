@@ -3,7 +3,7 @@ import { STORAGE_KEY_PREFIX, type ApiConfig } from '../types/decision';
 export const API_CONFIG_KEY = `${STORAGE_KEY_PREFIX}api_config`;
 
 export const API_PROVIDER_PRESETS = [
-  { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', modelPlaceholder: 'deepseek-flash' },
+  { name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', modelPlaceholder: 'deepseek-chat' },
   {
     name: '通义千问 DashScope',
     baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',

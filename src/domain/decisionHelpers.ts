@@ -1,10 +1,13 @@
 import {
+  DIMENSION_MAX_COUNT,
+  DIMENSION_MIN_COUNT,
   DIMENSION_SCORE_MAX,
   DIMENSION_SCORE_MIN,
   DIMENSION_WEIGHT_MAX,
   DIMENSION_WEIGHT_MIN,
   type CandidateOption,
   type CreateCandidateInput,
+  type CreateDimensionInput,
   type DecisionState,
   type DecisionTemplate,
   type Dimension,
@@ -175,4 +178,245 @@ export function pruneHiddenCandidateIds(
     }
   }
   return result;
+}
+
+/** 修改单个候选项的指定维度分数并自动置 isManualLocked 为 true */
+export function applyCandidateDimensionScore(
+  candidates: readonly CandidateOption[],
+  candidateId: string,
+  dimensionId: string,
+  score: number,
+  nowIso: string,
+  reason?: string,
+): CandidateOption[] {
+  const nextScore = clampScore(score);
+  return candidates.map((candidate) => {
+    if (candidate.id !== candidateId) {
+      return candidate;
+    }
+    const existing = candidate.scores[dimensionId];
+    const nextReason =
+      reason !== undefined
+        ? reason.trim() || '手动调整评分'
+        : existing?.reason?.trim() || '手动调整评分';
+    return {
+      ...candidate,
+      scores: {
+        ...candidate.scores,
+        [dimensionId]: {
+          dimensionId,
+          score: nextScore,
+          reason: nextReason,
+          isManualLocked: true,
+        },
+      },
+      updatedAt: nowIso,
+    };
+  });
+}
+
+/** 切换单个候选项指定维度的手动锁定状态 */
+export function toggleCandidateDimensionLock(
+  candidates: readonly CandidateOption[],
+  candidateId: string,
+  dimensionId: string,
+  nowIso: string,
+): CandidateOption[] {
+  return candidates.map((candidate) => {
+    if (candidate.id !== candidateId) {
+      return candidate;
+    }
+    const existing = candidate.scores[dimensionId];
+    const nextEntry: DimensionScore = existing
+      ? {
+          ...existing,
+          dimensionId,
+          score: clampScore(existing.score),
+          isManualLocked: !existing.isManualLocked,
+        }
+      : {
+          dimensionId,
+          score: 50,
+          reason: '手动锁定评分',
+          isManualLocked: true,
+        };
+    return {
+      ...candidate,
+      scores: {
+        ...candidate.scores,
+        [dimensionId]: nextEntry,
+      },
+      updatedAt: nowIso,
+    };
+  });
+}
+
+/** 批量应用 AI 横向重校准分数，严格保留用户手动锁定的维度分值 */
+export function applyRecalibratedCandidateScores(
+  candidates: readonly CandidateOption[],
+  recalibratedByCandidateId: Readonly<
+    Record<string, Readonly<Record<string, Pick<DimensionScore, 'score' | 'reason'>>>>
+  >,
+  nowIso: string,
+): CandidateOption[] {
+  return candidates.map((candidate) => {
+    if (!Object.hasOwn(recalibratedByCandidateId, candidate.id)) {
+      return candidate;
+    }
+    const incoming = recalibratedByCandidateId[candidate.id];
+    if (!incoming) {
+      return candidate;
+    }
+    const merged: Record<string, DimensionScore> = { ...candidate.scores };
+    for (const [dimensionId, item] of Object.entries(incoming)) {
+      if (candidate.scores[dimensionId]?.isManualLocked) {
+        continue;
+      }
+      merged[dimensionId] = {
+        dimensionId,
+        score: clampScore(item.score),
+        reason: item.reason,
+        isManualLocked: false,
+      };
+    }
+    return {
+      ...candidate,
+      scores: merged,
+      updatedAt: nowIso,
+    };
+  });
+}
+
+/** 仅重置当前模板各维度的默认权重，自定义维度重置为默认权重 5 */
+export function resetDimensionWeightsToTemplate(
+  dimensions: readonly Dimension[],
+  template: DecisionTemplate,
+): Dimension[] {
+  const defaultWeightMap = new Map(
+    template.dimensions.map((dimension) => [dimension.id, clampWeight(dimension.weight)]),
+  );
+  return dimensions.map((dimension) => ({
+    ...dimension,
+    weight: defaultWeightMap.get(dimension.id) ?? 5,
+  }));
+}
+
+export interface AddDimensionResult {
+  dimensions: Dimension[];
+  candidates: CandidateOption[];
+  addedDimension: Dimension | null;
+}
+
+/** 新增自定义维度，严格保持 3 到 8 个维度约束，并为已有候选项补齐默认评分 */
+export function applyAddCustomDimension(
+  dimensions: readonly Dimension[],
+  candidates: readonly CandidateOption[],
+  input: CreateDimensionInput,
+  generatedId: string,
+  nowIso: string,
+): AddDimensionResult {
+  const name = input.name.trim();
+  if (!name || dimensions.length >= DIMENSION_MAX_COUNT) {
+    return {
+      dimensions: [...dimensions],
+      candidates: [...candidates],
+      addedDimension: null,
+    };
+  }
+
+  const id = input.id?.trim() || generatedId;
+  if (!id || dimensions.some((dimension) => dimension.id === id)) {
+    return {
+      dimensions: [...dimensions],
+      candidates: [...candidates],
+      addedDimension: null,
+    };
+  }
+
+  const keywords = (input.extractionKeywords ?? [])
+    .map((keyword) => keyword.trim())
+    .filter(Boolean);
+
+  const addedDimension: Dimension = {
+    id,
+    name,
+    description: input.description?.trim() || `围绕“${name}”评估各候选项表现`,
+    extractionKeywords: keywords.length > 0 ? keywords : [name],
+    weight: clampWeight(input.weight ?? 5),
+  };
+
+  const nextCandidates = candidates.map((candidate) => {
+    if (Object.hasOwn(candidate.scores, id)) {
+      return candidate;
+    }
+    return {
+      ...candidate,
+      scores: {
+        ...candidate.scores,
+        [id]: {
+          dimensionId: id,
+          score: 50,
+          reason: '新增维度待评估',
+          isManualLocked: false,
+        },
+      },
+      updatedAt: nowIso,
+    };
+  });
+
+  return {
+    dimensions: [...dimensions, addedDimension],
+    candidates: nextCandidates,
+    addedDimension,
+  };
+}
+
+export interface RemoveDimensionResult {
+  dimensions: Dimension[];
+  candidates: CandidateOption[];
+  removed: boolean;
+}
+
+/** 删除维度，严格保持至少 3 个维度约束，并同步清理各候选项下的对应评分 */
+export function applyRemoveCustomDimension(
+  dimensions: readonly Dimension[],
+  candidates: readonly CandidateOption[],
+  dimensionId: string,
+  nowIso: string,
+): RemoveDimensionResult {
+  if (dimensions.length <= DIMENSION_MIN_COUNT) {
+    return {
+      dimensions: [...dimensions],
+      candidates: [...candidates],
+      removed: false,
+    };
+  }
+
+  if (!dimensions.some((dimension) => dimension.id === dimensionId)) {
+    return {
+      dimensions: [...dimensions],
+      candidates: [...candidates],
+      removed: false,
+    };
+  }
+
+  const nextDimensions = dimensions.filter((dimension) => dimension.id !== dimensionId);
+  const nextCandidates = candidates.map((candidate) => {
+    if (!Object.hasOwn(candidate.scores, dimensionId)) {
+      return candidate;
+    }
+    const nextScores = { ...candidate.scores };
+    delete nextScores[dimensionId];
+    return {
+      ...candidate,
+      scores: nextScores,
+      updatedAt: nowIso,
+    };
+  });
+
+  return {
+    dimensions: nextDimensions,
+    candidates: nextCandidates,
+    removed: true,
+  };
 }

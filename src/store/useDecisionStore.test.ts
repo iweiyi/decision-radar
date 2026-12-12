@@ -147,4 +147,83 @@ describe('useDecisionStore', () => {
     expect(state.candidates).toHaveLength(defaultTemplate.defaultCandidates?.length ?? 0);
     expect(state.hiddenCandidateIds).toEqual([]);
   });
+
+  it('supports single-dimension scoring with auto-lock, lock toggling, and batch recalibration', () => {
+    const first = useDecisionStore.getState().candidates[0]!;
+    const second = useDecisionStore.getState().candidates[1]!;
+
+    useDecisionStore.getState().updateCandidateDimensionScore(first.id, 'performance', 79);
+    let updatedFirst = useDecisionStore.getState().candidates.find((c) => c.id === first.id)!;
+    expect(updatedFirst.scores.performance?.score).toBe(79);
+    expect(updatedFirst.scores.performance?.isManualLocked).toBe(true);
+
+    // Apply recalibration: locked performance should remain 79, unlocked display should update
+    useDecisionStore.getState().applyRecalibratedScores({
+      [first.id]: {
+        performance: { score: 40, reason: '模型重估' },
+        display: { score: 85, reason: '横向重估' },
+      },
+      [second.id]: {
+        performance: { score: 70, reason: '横向重估' },
+      },
+    });
+    updatedFirst = useDecisionStore.getState().candidates.find((c) => c.id === first.id)!;
+    const updatedSecond = useDecisionStore.getState().candidates.find((c) => c.id === second.id)!;
+    expect(updatedFirst.scores.performance?.score).toBe(79);
+    expect(updatedFirst.scores.performance?.isManualLocked).toBe(true);
+    expect(updatedFirst.scores.display?.score).toBe(85);
+    expect(updatedSecond.scores.performance?.score).toBe(70);
+
+    // Unlock performance and recalibrate again -> now updates
+    useDecisionStore.getState().toggleCandidateDimensionLock(first.id, 'performance');
+    expect(
+      useDecisionStore.getState().candidates.find((c) => c.id === first.id)?.scores.performance
+        ?.isManualLocked,
+    ).toBe(false);
+
+    useDecisionStore.getState().applyRecalibratedScores({
+      [first.id]: {
+        performance: { score: 92, reason: '解锁后更新' },
+      },
+    });
+    expect(
+      useDecisionStore.getState().candidates.find((c) => c.id === first.id)?.scores.performance
+        ?.score,
+    ).toBe(92);
+  });
+
+  it('supports adding/removing custom dimensions within 3..8 and resetting weights only', () => {
+    const added1 = useDecisionStore.getState().addCustomDimension({ name: '静音散热', weight: 8 });
+    const added2 = useDecisionStore.getState().addCustomDimension({ name: '接口扩展', weight: 6 });
+    const added3 = useDecisionStore.getState().addCustomDimension({ name: '售后保修', weight: 7 });
+    const added4 = useDecisionStore.getState().addCustomDimension({ name: '超上限维度', weight: 5 });
+
+    expect(added1).not.toBeNull();
+    expect(added2).not.toBeNull();
+    expect(added3).not.toBeNull();
+    expect(added4).toBeNull();
+    expect(useDecisionStore.getState().dimensions).toHaveLength(8);
+
+    // Reset weights keeps candidates and custom dimensions
+    useDecisionStore.getState().updateDimensionWeight('performance', 1);
+    const customCandidate = useDecisionStore.getState().addCandidate({ name: '自建机型' });
+    useDecisionStore.getState().resetWeightsToTemplateDefaults();
+    expect(
+      useDecisionStore.getState().dimensions.find((d) => d.id === 'performance')?.weight,
+    ).toBe(10);
+    expect(
+      useDecisionStore.getState().candidates.some((c) => c.id === customCandidate.id),
+    ).toBe(true);
+
+    // Remove down to 3, then block further removal
+    while (useDecisionStore.getState().dimensions.length > 3) {
+      const id = useDecisionStore.getState().dimensions[useDecisionStore.getState().dimensions.length - 1]!.id;
+      expect(useDecisionStore.getState().removeCustomDimension(id)).toBe(true);
+    }
+    expect(useDecisionStore.getState().dimensions).toHaveLength(3);
+    expect(
+      useDecisionStore.getState().removeCustomDimension(useDecisionStore.getState().dimensions[0]!.id),
+    ).toBe(false);
+    expect(useDecisionStore.getState().dimensions).toHaveLength(3);
+  });
 });

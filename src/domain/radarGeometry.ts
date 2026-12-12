@@ -1,8 +1,13 @@
-import type { CandidateOption, Dimension } from '../types/decision';
+import {
+  DIMENSION_MAX_COUNT,
+  DIMENSION_MIN_COUNT,
+  type CandidateOption,
+  type Dimension,
+} from '../types/decision';
 import { clampNumber, clampScore } from './decisionHelpers';
 
-export const RADAR_MIN_DIMENSIONS = 3;
-export const RADAR_MAX_DIMENSIONS = 8;
+export const RADAR_MIN_DIMENSIONS = DIMENSION_MIN_COUNT;
+export const RADAR_MAX_DIMENSIONS = DIMENSION_MAX_COUNT;
 export const RADAR_MAX_CANDIDATES = 6;
 export const RADAR_GRID_LEVELS = [20, 40, 60, 80, 100] as const;
 export const RADAR_ANIMATION_DURATION_MS = 220;
