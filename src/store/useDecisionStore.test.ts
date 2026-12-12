@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TEMPLATES, DEFAULT_TEMPLATE_ID } from '../data/defaultTemplates';
+import { normalizeWeights, rankCandidates } from '../domain/scoring';
 import { DECISION_STORAGE_KEY, useDecisionStore } from './useDecisionStore';
 
 function createMockLocalStorage(): Storage {
@@ -30,6 +31,43 @@ describe('useDecisionStore', () => {
       writable: true,
     });
     useDecisionStore.getState().selectTemplate(DEFAULT_TEMPLATE_ID);
+  });
+
+  it.each([
+    ['laptop-buy', 3],
+    ['apartment-rent', 2],
+    ['course-school-select', 2],
+    ['offer-compare', 2],
+  ] as const)('加载 %s 的五个维度和完整示例评分', (id, count) => {
+    useDecisionStore.getState().selectTemplate(id);
+    const { selectedTemplateId, dimensions, candidates } = useDecisionStore.getState();
+    expect(selectedTemplateId).toBe(id);
+    expect(new Set(dimensions.map(item => item.id)).size).toBe(5);
+    expect(dimensions).toHaveLength(5);
+    expect(candidates).toHaveLength(count);
+    for (const candidate of candidates) {
+      for (const dimension of dimensions) {
+        const detail = candidate.scores[dimension.id]!;
+        expect(detail.dimensionId).toBe(dimension.id);
+        expect(detail.reason.trim()).not.toBe('');
+        expect(detail.score).toBeGreaterThanOrEqual(0);
+        expect(detail.score).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('首次启动使用笔记本模板，单独降低性能权重能改变第一名', () => {
+    const initial = useDecisionStore.getInitialState();
+    expect(initial.selectedTemplateId).toBe('laptop-buy');
+    const winner = () => {
+      const { candidates, dimensions } = useDecisionStore.getState();
+      return rankCandidates(candidates, normalizeWeights(dimensions))[0]!.candidate.id;
+    };
+    const original = winner();
+    initial.updateDimensionWeight('performance', 0);
+    expect(winner()).not.toBe(original);
+    initial.resetToTemplateDefaults();
+    expect(winner()).toBe(original);
   });
 
   it('persists decision state to localStorage with opta_ prefix key', () => {

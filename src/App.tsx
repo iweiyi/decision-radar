@@ -1,5 +1,6 @@
 import { Eye, Layers, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react';
-import { findTemplateById } from './data/defaultTemplates';
+import { DEFAULT_TEMPLATES, findTemplateById } from './data/defaultTemplates';
+import { normalizeWeights, rankCandidates } from './domain/scoring';
 import { DECISION_STORAGE_KEY, useDecisionStore } from './store/useDecisionStore';
 
 export function App() {
@@ -7,11 +8,15 @@ export function App() {
   const dimensions = useDecisionStore((state) => state.dimensions);
   const candidates = useDecisionStore((state) => state.candidates);
   const hiddenCandidateIds = useDecisionStore((state) => state.hiddenCandidateIds);
+  const selectTemplate = useDecisionStore((state) => state.selectTemplate);
+  const updateDimensionWeight = useDecisionStore((state) => state.updateDimensionWeight);
   const resetToTemplateDefaults = useDecisionStore(
     (state) => state.resetToTemplateDefaults,
   );
 
   const currentTemplate = findTemplateById(selectedTemplateId);
+  const weights = normalizeWeights(dimensions);
+  const rankings = rankCandidates(candidates, weights);
   const visibleCandidateCount = Math.max(0, candidates.length - hiddenCandidateIds.length);
   const totalWeight = dimensions.reduce((sum, dimension) => sum + dimension.weight, 0);
 
@@ -38,10 +43,22 @@ export function App() {
         <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-xs">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-brand-blue">当前模板</p>
-              <h2 className="mt-0.5 text-base font-semibold text-ink-primary">
-                {currentTemplate?.name ?? selectedTemplateId}
-              </h2>
+              <label htmlFor="template" className="text-xs font-medium text-brand-blue">当前模板</label>
+              <select
+                id="template"
+                className="block w-full text-base font-semibold"
+                value={selectedTemplateId}
+                onChange={(event) => {
+                  if (window.confirm('切换模板会替换当前候选项和权重，确定切换吗？')) {
+                    selectTemplate(event.target.value);
+                  }
+                }}
+              >
+                {!currentTemplate && <option value={selectedTemplateId}>{selectedTemplateId}</option>}
+                {DEFAULT_TEMPLATES.map(template => (
+                  <option key={template.id} value={template.id}>{template.name}</option>
+                ))}
+              </select>
               <p className="mt-1 text-xs text-ink-secondary">
                 {currentTemplate?.description ?? '已从本地状态加载当前模板配置。'}
               </p>
@@ -95,22 +112,55 @@ export function App() {
         </section>
 
         <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-xs">
-          <h3 className="text-sm font-semibold text-ink-primary">当前维度与权重</h3>
+          <h3 className="text-sm font-semibold">综合排名</h3>
+          <ol className="mt-2 divide-y divide-border-subtle" aria-live="polite">
+            {rankings.map(({ candidate, rank, score, gapToFirst }) => (
+              <li key={candidate.id} className="py-2 text-sm">
+                <details>
+                  <summary className="cursor-pointer">
+                    <span className="float-right ml-2 font-semibold text-brand-indigo tabular-nums">
+                      {score.toFixed(1)} 分
+                    </span>
+                    第 {rank} 名 · {candidate.name}
+                    {gapToFirst > 0 && (
+                      <span className="block text-right text-xs text-ink-secondary">
+                        距第一名 {gapToFirst.toFixed(1)} 分
+                      </span>
+                    )}
+                  </summary>
+                  <p className="my-2 text-xs text-ink-secondary">{candidate.rawText}</p>
+                  {dimensions.map(({ id, name }) => (
+                    <p key={id} className="mt-1 text-xs">
+                      {name} {candidate.scores[id]?.score ?? 0} 分 · {candidate.scores[id]?.reason ?? '暂无评分'}
+                    </p>
+                  ))}
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="rounded-2xl border border-border-subtle bg-surface-card p-4 shadow-xs">
+          <h3 className="text-sm font-semibold">当前维度与权重</h3>
+          {totalWeight === 0 && <p className="text-xs text-ink-secondary">权重全为零，按各维度均分计算。</p>}
           <ul className="mt-3 space-y-2.5">
-            {dimensions.map((dimension) => (
+            {dimensions.map((dimension, index) => (
               <li key={dimension.id} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-ink-primary">{dimension.name}</span>
                   <span className="font-medium text-brand-indigo">
-                    {dimension.weight} / 10
+                    {dimension.weight} / 10 · {weights[index]?.percentage}%
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-subtle">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-brand-indigo via-brand-blue to-brand-cyan"
-                    style={{ width: `${dimension.weight * 10}%` }}
-                  />
-                </div>
+                <input
+                  type="range"
+                  aria-label={dimension.name}
+                  min={0}
+                  max={10}
+                  value={dimension.weight}
+                  onChange={(event) => updateDimensionWeight(dimension.id, event.target.valueAsNumber)}
+                  className="block h-6 w-full cursor-pointer accent-brand-indigo"
+                />
               </li>
             ))}
           </ul>
