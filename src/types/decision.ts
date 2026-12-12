@@ -9,6 +9,9 @@ export const DIMENSION_WEIGHT_MAX = 10;
 export const DIMENSION_SCORE_MIN = 0;
 export const DIMENSION_SCORE_MAX = 100;
 
+export const DIMENSION_MIN_COUNT = 3;
+export const DIMENSION_MAX_COUNT = 8;
+
 export const STORAGE_KEY_PREFIX = 'opta_';
 
 export type TemplateIconId =
@@ -119,4 +122,13 @@ export interface UpdateCandidatePatch {
   rawText?: string;
   extractedSpecs?: ExtractedSpec[];
   scores?: Record<string, DimensionScore>;
+}
+
+/** 新增自定义维度时的输入载荷 */
+export interface CreateDimensionInput {
+  id?: string;
+  name: string;
+  description?: string;
+  extractionKeywords?: string[];
+  weight?: number;
 }
