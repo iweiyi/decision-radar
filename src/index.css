@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand palette derived from Opta app icon */
+  --color-brand-indigo: #2B32B2;
+  --color-brand-indigo-dark: #20268F;
+  --color-brand-indigo-soft: #EEF0FF;
+  --color-brand-blue: #2563EB;
+  --color-brand-blue-soft: #EFF6FF;
+  --color-brand-cyan: #22D3EE;
+  --color-brand-cyan-soft: #ECFEFF;
+  --color-brand-mint: #34D399;
+  --color-brand-mint-soft: #ECFDF5;
+
+  /* Clean light surfaces for readable scoring matrices */
+  --color-surface-canvas: #F8FAFC;
+  --color-surface-card: #FFFFFF;
+  --color-surface-subtle: #F1F5F9;
+  --color-border-subtle: #E2E8F0;
+  --color-border-strong: #CBD5E1;
+
+  /* Typography hierarchy */
+  --color-ink-primary: #0F172A;
+  --color-ink-secondary: #475569;
+  --color-ink-muted: #64748B;
+
+  /* Typography stack */
+  --font-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --opta-brand-indigo: #2B32B2;
+  --opta-brand-blue: #2563EB;
+  --opta-brand-cyan: #22D3EE;
+  --opta-brand-mint: #34D399;
+  --opta-surface-canvas: #F8FAFC;
+  --opta-surface-card: #FFFFFF;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--opta-surface-canvas);
+  color: var(--color-ink-primary);
+  font-family: var(--font-sans);
+  -webkit-tap-highlight-color: transparent;
+}
