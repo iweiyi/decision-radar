@@ -7,9 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "android:icons": "node -e \"require('node:fs').cpSync('assets/icon-only.png', 'android/build/opta-assets/logo.png')\" && npx capacitor-assets generate --android --assetPath android/build/opta-assets --iconBackgroundColor #2B32B2",
+    "android:sync": "pnpm build && npx cap sync android",
+    "android:apk": ".\\android\\gradlew.bat -p android assembleDebug",
+    "android:install": "D:/Android/Sdk/platform-tools/adb.exe install -r android/app/build/outputs/apk/debug/app-debug.apk"
   },
   "dependencies": {
+    "@capacitor/android": "9.1.1",
     "@capacitor/core": "^9.1.1",
     "lucide-react": "^0.511.0",
     "react": "^19.1.0",
@@ -17,6 +22,8 @@
     "zustand": "^5.0.5"
   },
   "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.1.1",
     "@tailwindcss/vite": "^4.1.7",
     "@types/node": "^24.19.5",
     "@types/react": "^19.1.5",

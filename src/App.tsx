@@ -255,7 +255,7 @@ export function App() {
     <div className="min-h-dvh bg-surface-subtle sm:px-4 sm:py-6">
       <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-surface-canvas text-ink-primary sm:min-h-[calc(100dvh-3rem)] sm:overflow-hidden sm:rounded-[28px] sm:border sm:border-border-subtle sm:shadow-xl">
         {/* 顶部栏 */}
-        <header className="sticky top-0 z-30 bg-gradient-to-r from-brand-indigo via-brand-indigo to-brand-blue text-white shadow-sm">
+        <header className="sticky top-0 z-30 bg-gradient-to-r from-brand-indigo via-brand-indigo to-brand-blue pt-[env(safe-area-inset-top,0px)] text-white shadow-sm">
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
